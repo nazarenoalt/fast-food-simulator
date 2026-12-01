@@ -51,6 +51,8 @@ empalman con un fundido cruzado. Las licencias **CC-BY** piden este crédito tal
 | `auto_motor.ogg` | qubodup | https://opengameart.org/content/car-engine-loop-96khz-4s | CC-BY 3.0 | "Car Engine Loop 96kHz, 4s" by qubodup (`engine-loop-1-normalized.wav`) |
 | `puerta_carrito_abre.ogg` | LamaMakesMusic | https://freesound.org/people/LamaMakesMusic/sounds/403539/ | CC0 1.0 | "Cabinet_Door_Metal_Plastic_Open_Close.wav", la apertura |
 | `puerta_carrito_cierra.ogg` | LamaMakesMusic | https://freesound.org/people/LamaMakesMusic/sounds/403539/ | CC0 1.0 | El mismo archivo, el cierre |
+| `puerta_metal_abre.ogg` | Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/183531/ | CC0 1.0 | "refrigerator door open" (heladera) |
+| `puerta_metal_cierra.ogg` | Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/183537/ | CC0 1.0 | "refrigerator door close" (heladera) |
 | `alacena_abre.ogg` | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 1.0 | `door_open_01.ogg` |
 
 ## Archivos que faltan conseguir
@@ -63,4 +65,3 @@ Por ahora sin sonido (el juego funciona igual, REQ-SON-09):
 | `murmullo_plaza.ogg` | Murmullo de gente a lo lejos (decidido: por ahora no) |
 | `musica_tranquila.ogg` | Música de fondo (decidido: por ahora no) |
 | `paloma_aleteo_1.ogg`, `paloma_aleteo_2.ogg` | Palomas que salen volando (decidido: por ahora no) |
-| `puerta_metal_abre.ogg`, `puerta_metal_cierra.ogg` | Puerta de la heladera (los candidatos sirven solo para un freezer) |

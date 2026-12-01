@@ -1,6 +1,6 @@
 # SPEC-024 · Sonido
 
-Estado: **Implementada (con archivos; faltan pájaros, murmullo, música, palomas y heladera)**
+Estado: **Implementada (con archivos; faltan pájaros, murmullo, música y palomas)**
 
 ## Objetivo
 
