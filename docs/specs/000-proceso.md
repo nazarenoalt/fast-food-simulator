@@ -60,6 +60,7 @@ Estado: Borrador | Aprobada | Implementada
 | TIE | 017 Tienda y modo armado |
 | RUT | 018 Rutinas de la plaza |
 | EVE | 019 Eventos de la plaza |
+| PRE | 020 Precios y cobro |
 | SON | 024 Sonido |
 | MOD | 025 Modelos 3D |
 | PAP | 026 Papas fritas |

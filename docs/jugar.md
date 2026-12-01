@@ -10,7 +10,8 @@
 | Clic izquierdo | Agarrar (comida, paquetes y bolsas, también del estante) / colocar lo que tenés en la mano donde apunta la cruz blanca / con la mano libre, sacar o colgar el cartel de cerrado (igual que E) |
 | Clic derecho | Tirar lo que tenés en la mano hacia la cruz |
 | E | Usar: prender el hervidor, la plancha o la parrilla, abrir y cerrar la heladera, la puerta del carrito (carro grande, kiosco, food truck y tráiler) o las puertas y cajones de las alacenas, prender cada cuba de la freidora, bajar o subir el colador, pelar o cortar una papa (con el pelapapas o el cuchillo en la mano), sacar o volver a colgar el cartel de cerrado (desde la vereda, en el frente del carrito), dar vuelta una hamburguesa, un chorizo o un pan, sacar del depósito, volcar todas las salchichas de un paquete en el hervidor (con el paquete en la mano), poner aderezo (con la comida en la mano), recargar un pomo (con el repuesto en la mano), echar carbón en la parrilla (con la bolsa en la mano) |
-| Tab | Panel del proveedor (comprar mercadería) |
+| Tab | Panel del proveedor: comprar mercadería y elegir los precios de venta |
+| V | Caja: darle el vuelto al cliente que pagó con un billete |
 | B | Modo armado: poner, mover, guardar y vender accesorios; con Tab adentro, color, logo, bases e inventario ([SPEC-017](specs/017-tienda.md), [SPEC-027](specs/027-ampliaciones.md), [SPEC-028](specs/028-logo.md)) |
 | T | Tiempo ×30 (para ver el atardecer rápido) |
 | C | Traer un cliente al instante (para probar) |
@@ -26,7 +27,14 @@
    y hacé clic: la salchicha va arriba del pan y se arma el pancho.
 5. Con el pancho en la mano, mirá un pomo y apretá E para ponerle el aderezo que pidió el
    cliente (está en el globo sobre su cabeza).
-6. Dejá el pancho en la **bandeja roja**: el cliente lo agarra, paga y se va comiendo.
+6. Dejá el pancho en la **bandeja roja**: el cliente lo agarra y paga. Si paga justo se va
+   comiendo; si dice "Pago con $20", apretá V, armá el vuelto con las monedas y billetes y
+   tocá "Dar vuelto". Si le das de menos se queja; si tardás más de 30 s se va sin él.
+
+## Precios
+En el panel del proveedor (Tab) cambiás el precio de cada producto con − y +, de la mitad al
+doble del de referencia. Más caro deja más plata por venta, pero lo piden menos, llegan menos
+clientes y te dan menos estrellas ([SPEC-020](specs/020-precios.md)).
 
 ## Cuando se acaba algo
 Tab abre el proveedor. Lo que comprás llega en una hora de juego a un pallet al lado del

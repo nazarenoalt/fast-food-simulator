@@ -12,8 +12,9 @@ La plata que entra y sale, y la fama del puesto, para que vender bien tenga sent
   y se resta lo comprado al proveedor.
 - **REQ-ECO-02** No se puede gastar más de lo que hay en la caja: la compra se rechaza con un
   aviso.
-- **REQ-ECO-03** Precio de venta de cada producto en `productos.ron` (pancho: $10, hamburguesa:
-  $14, choripán: $12, con los aderezos incluidos; valores a ajustar en la etapa 2.5).
+- **REQ-ECO-03** Precio de referencia de cada producto en `productos.ron` (pancho: $10,
+  hamburguesa: $14, choripán: $12, con los aderezos incluidos). El de venta lo elige el
+  jugador (SPEC-020).
 - **REQ-ECO-07** Unidad de la plata: **1 pancho básico = $10**. Todos los precios del juego
   (productos, stock, accesorios y bases) se piensan en esa escala.
 - **REQ-ECO-04** Reputación de 0 a 5 estrellas; arranca en 3. Con cada cliente se acerca un
@@ -29,4 +30,5 @@ La plata que entra y sale, y la fama del puesto, para que vender bien tenga sent
 
 ## Fuera de alcance
 
-- Cambiar precios, impuestos, alquiler del lugar, préstamos.
+- Impuestos, alquiler del lugar, préstamos, permisos, inspecciones y servicios (gas, luz y
+  agua no son un gasto). Precios y vuelto: SPEC-020.

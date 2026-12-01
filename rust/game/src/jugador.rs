@@ -214,7 +214,7 @@ impl ICharacterBody3D for Jugador {
             }
             // REQ-JUG-07: clic captura el mouse (salvo con el panel del proveedor abierto).
             if !capturado {
-                if tienda::abierta() || armado::menu_abierto() {
+                if tienda::abierta() || armado::menu_abierto() || crate::cobro::abierta() {
                     return;
                 }
                 input.set_mouse_mode(MouseMode::CAPTURED);

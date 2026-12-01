@@ -83,16 +83,16 @@ Cada etapa abre con sus specs (SPEC-000) y cierra con docs al día. Formato en [
 ## Etapa 6a · Precios y cobro (`feat (economia)`) · PR TASK-0600
 | ID | Tarea | Spec | Estado |
 |---|---|---|---|
-| 0601 | Escribir spec 020 Precios | 020 | ⬜ |
-| 0602 | Elegir precios; la demanda reacciona | 020 | ⬜ |
-| 0603 | Cobrar con billetes y dar vuelto | 020 | ⬜ |
+| 0601 | Escribir spec 020 Precios | 020 | ✅ |
+| 0602 | Elegir precios; la demanda reacciona | 020 | ✅ |
+| 0603 | Cobrar con billetes y dar vuelto | 020 | ✅ |
 
-## Etapa 6b · Gastos y progresión (`feat (economia)`) · PR TASK-0650
+## Etapa 6b · Progresión (`feat (economia)`) · PR TASK-0650
+Foco en vender y comprar mercadería: sin permisos, inspecciones ni gastos de gas, luz y agua.
+
 | ID | Tarea | Spec | Estado |
 |---|---|---|---|
-| 0651 | Escribir spec 021 Gastos | 021 | ⬜ |
-| 0652 | Gastos fijos: permiso, gas | 021 | ⬜ |
-| 0653 | Inspección de higiene | 021 | ⬜ |
+| 0651 | Escribir spec 021 Progresión | 021 | ⬜ |
 | 0654 | Objetivos y progresión | 021 | ⬜ |
 
 ## Etapa 7a · Sonido y arte (`feat (ambientacion)`) · PR TASK-0700

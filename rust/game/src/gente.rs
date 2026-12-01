@@ -6,8 +6,10 @@ use carrito_core::aderezos::enumerar;
 use carrito_core::azar::Azar;
 use carrito_core::caminos::{self, Red, TipoNodo};
 use carrito_core::clientes::{self, Animo, Evaluacion, Fila, Paciencia, Pedido};
+use carrito_core::economia::plata;
 use carrito_core::eventos::Modificador;
 use carrito_core::peatones::{Apariencia, Plan, Variedad};
+use carrito_core::precios;
 use carrito_core::rutinas::Perfil;
 use carrito_core::vestimenta;
 use godot::classes::{INode3D, Node3D};
@@ -44,6 +46,8 @@ struct Cliente {
     perfil: Perfil,
     /// REQ-HAB-01: si es un habitual, su número (lo maneja `habituales`).
     habitual: Option<usize>,
+    /// REQ-PRE-07: ya pagó y espera el vuelto en el mostrador.
+    esperando_vuelto: Option<Pedido>,
 }
 
 #[derive(GodotClass)]
@@ -178,7 +182,9 @@ impl INode3D for Gente {
         // REQ-CLI-01: llegada de clientes (proceso al azar con la tasa por hora de juego).
         let reputacion = util::unico::<Negocio>(&yo, negocio::GRUPO).map(|n| n.bind().reputacion()).unwrap_or(3.0);
         // REQ-EVE-04: los eventos multiplican la tasa de clientes.
-        let tasa = clientes::tasa_clientes(hora, reputacion) * self.modificador.clientes;
+        // REQ-PRE-04: los precios del menú también.
+        let precios = self.factor_precios();
+        let tasa = clientes::tasa_clientes(hora, reputacion) * self.modificador.clientes * precios;
         let p = tasa / 60.0 * (min_por_s as f32 * dt);
         // REQ-CLI-12: con el cartel de cerrado colgado no se suman clientes nuevos.
         if clientes::llegan_clientes(&self.fila, self.cartel_cerrado()) && self.azar.chance(p) {
@@ -443,6 +449,10 @@ impl Gente {
             .peatones
             .iter()
             .filter(|p| {
+                // Uno que ya se fue (liberado en este mismo cuadro) no sirve.
+                if !p.is_instance_valid() {
+                    return false;
+                }
                 let b = p.bind();
                 // Un chico no viene solo a comprar (REQ-RUT-06).
                 !self.clientes.contains_key(&b.id)
@@ -502,7 +512,16 @@ impl Gente {
         let paciencia = Paciencia::con_factor(plaza().agenda.paciencia(perfil) * factor);
         self.clientes.insert(
             id,
-            Cliente { peaton, pedido: None, paciencia, llego: false, rechazados: Vec::new(), perfil, habitual },
+            Cliente {
+                peaton,
+                pedido: None,
+                paciencia,
+                llego: false,
+                rechazados: Vec::new(),
+                perfil,
+                habitual,
+                esperando_vuelto: None,
+            },
         );
         Some(id)
     }
@@ -534,6 +553,28 @@ impl Gente {
         let primero = self.fila.primero();
         let menu = carrito.bind().menu();
         let aderezos = carrito.bind().aderezos_disponibles();
+        // REQ-PRE-03: el precio de cada producto cambia cuánto se lo pide.
+        let productos: Vec<String> = menu.iter().map(|i| i.producto.clone()).collect();
+        let pesos = negocio.as_ref().map(|n| n.bind().pesos(&productos)).unwrap_or_else(|| vec![1.0; menu.len()]);
+
+        // REQ-PRE-08, REQ-PRE-09: los que ya recibieron (o no) el vuelto se van comiendo.
+        let resueltos = negocio.as_mut().map(|n| n.bind_mut().tomar_resueltos()).unwrap_or_default();
+        for (id, texto, ev) in resueltos {
+            let Some(c) = self.clientes.get_mut(&id) else { continue };
+            let pedido =
+                c.esperando_vuelto.take().unwrap_or_else(|| Pedido { producto: String::new(), aderezos: vec![] });
+            if c.peaton.is_instance_valid() {
+                let color =
+                    if ev.estrellas >= 3.0 { Color::from_rgb(0.6, 1.0, 0.6) } else { Color::from_rgb(1.0, 0.6, 0.4) };
+                c.peaton.bind_mut().globo("", Color::WHITE);
+                c.peaton.bind_mut().decir(&texto, color, 3.5);
+                c.peaton.bind_mut().comer();
+            }
+            hud::avisar(&yo, &format!("Venta: {texto}"));
+            crate::sonido::sonar(&yo, carrito_core::sonido::ids::COBRO);
+            atendidos.push((id, ev, pedido));
+            se_van.push(id);
+        }
 
         for id in ids {
             let Some(lugar) = self.fila.lugar(id) else { continue };
@@ -560,14 +601,15 @@ impl Gente {
                 // REQ-HAB-04: el habitual pide lo de siempre.
                 let p = match self.pedido_habitual(id, &menu, &aderezos) {
                     Some(p) => p,
-                    None => clientes::generar_pedido(&mut self.azar, &menu, &aderezos),
+                    None => clientes::generar_pedido_con_pesos(&mut self.azar, &menu, &pesos, &aderezos),
                 };
                 let c = self.clientes.get_mut(&id).unwrap();
                 c.pedido = Some(p);
             }
             let texto = self.clientes[&id].pedido.as_ref().map(|p| self.texto_globo(id, p)); // REQ-HAB-05
             let c = self.clientes.get_mut(&id).unwrap();
-            if !c.llego {
+            // REQ-PRE-07: el que espera el vuelto ya no gasta paciencia (lo maneja la caja).
+            if !c.llego || c.esperando_vuelto.is_some() {
                 continue;
             }
             // REQ-CLI-06: paciencia.
@@ -591,7 +633,8 @@ impl Gente {
 
         // REQ-CLI-07, REQ-CLI-08: lo que está en la bandeja es para el primero que espera.
         if let Some(id) = primero {
-            let listo = self.clientes.get(&id).is_some_and(|c| c.pedido.is_some() && c.llego);
+            let listo =
+                self.clientes.get(&id).is_some_and(|c| c.pedido.is_some() && c.llego && c.esperando_vuelto.is_none());
             if listo {
                 for mut comida in carrito.bind().comida_en_bandeja() {
                     let c = self.clientes.get_mut(&id).unwrap();
@@ -600,8 +643,14 @@ impl Gente {
                     }
                     let entregado = comida.bind().entregado();
                     let pedido = c.pedido.clone().unwrap();
-                    let precio = catalogo().producto(&pedido.producto).and_then(|p| p.precio).unwrap_or(0.0);
-                    match clientes::evaluar(&pedido, &entregado, precio, c.paciencia.usada()) {
+                    // REQ-PRE-02: paga el precio que eligió el jugador.
+                    let (precio, referencia) = negocio
+                        .as_ref()
+                        .map(|n| (n.bind().precio(&pedido.producto), n.bind().referencia(&pedido.producto)))
+                        .unwrap_or_default();
+                    let evaluado = clientes::evaluar(&pedido, &entregado, precio, c.paciencia.usada())
+                        .map(|ev| precios::ajustar_evaluacion(ev, referencia)); // REQ-PRE-05
+                    match evaluado {
                         Err(rechazo) => {
                             c.rechazados.push(comida.instance_id());
                             c.paciencia.penalizar(clientes::PENALIDAD_RECHAZO_S);
@@ -610,9 +659,18 @@ impl Gente {
                             hud::avisar(&yo, &format!("El cliente lo rechazó: {frase}"));
                         }
                         Ok(ev) => {
-                            // REQ-CLI-09, REQ-CLI-10
-                            let texto = negocio.as_mut().map(|n| n.bind_mut().venta(&ev)).unwrap_or_default();
+                            // REQ-PRE-06: paga con billetes; si hay vuelto, espera (REQ-PRE-07).
+                            let cobro = negocio.as_mut().map(|n| n.bind_mut().cobrar(id, ev, &mut self.azar));
+                            let c = self.clientes.get_mut(&id).unwrap();
                             comida.queue_free();
+                            if let Some(Err(paga_con)) = cobro {
+                                c.esperando_vuelto = Some(pedido);
+                                c.peaton.bind_mut().globo(&format!("Pago con {}", plata(paga_con)), Color::WHITE);
+                                hud::avisar(&yo, "El cliente espera el vuelto: V abre la caja");
+                                break;
+                            }
+                            // REQ-CLI-09, REQ-CLI-10
+                            let texto = cobro.and_then(|r| r.ok()).unwrap_or_default();
                             c.peaton.bind_mut().globo("", Color::WHITE);
                             c.peaton.bind_mut().decir(&texto, Color::from_rgb(0.6, 1.0, 0.6), 3.5);
                             c.peaton.bind_mut().comer();
@@ -638,6 +696,15 @@ impl Gente {
         for id in se_van {
             self.despedir(id);
         }
+    }
+
+    /// REQ-PRE-04: cuánto cambian los precios del menú la llegada de clientes.
+    fn factor_precios(&self) -> f32 {
+        let yo = self.to_gd();
+        let Some(carrito) = util::unico::<Carrito>(&yo, carrito::GRUPO) else { return 1.0 };
+        let Some(n) = util::unico::<Negocio>(&yo, negocio::GRUPO) else { return 1.0 };
+        let productos: Vec<String> = carrito.bind().menu().into_iter().map(|i| i.producto).collect();
+        n.bind().factor_llegada(&productos)
     }
 
     /// REQ-CLI-12: el estado del cartel de cerrado del carrito, si tiene.

@@ -130,7 +130,31 @@ pub struct ItemMenu {
 /// REQ-CLI-04: un producto del menú (todos con la misma chance) y de 0 a 2 aderezos que ese
 /// producto admite y el carrito tiene disponibles (25% sin aderezos).
 pub fn generar_pedido(azar: &mut Azar, menu: &[ItemMenu], disponibles: &[String]) -> Pedido {
-    let Some(item) = azar.elegir(menu) else { return Pedido { producto: String::new(), aderezos: Vec::new() } };
+    generar_pedido_con_pesos(azar, menu, &vec![1.0; menu.len()], disponibles)
+}
+
+/// REQ-CLI-04, REQ-PRE-03: igual, pero cada producto del menú pesa según `pesos` (su precio).
+pub fn generar_pedido_con_pesos(azar: &mut Azar, menu: &[ItemMenu], pesos: &[f32], disponibles: &[String]) -> Pedido {
+    let peso = |i: usize| pesos.get(i).copied().unwrap_or(1.0).max(0.0);
+    let iguales = (0..menu.len()).all(|i| (peso(i) - peso(0)).abs() < 1e-6);
+    let elegido = if iguales {
+        // Todos a precio de referencia: misma chance (y el mismo sorteo de siempre).
+        azar.elegir(menu)
+    } else {
+        let total: f32 = (0..menu.len()).map(peso).sum();
+        let mut r = azar.real() * total;
+        menu.iter()
+            .enumerate()
+            .find(|(i, _)| {
+                r -= peso(*i);
+                r < 0.0
+            })
+            .map(|(_, it)| it)
+            .or(menu.last())
+    };
+    let Some(item) = elegido else {
+        return Pedido { producto: String::new(), aderezos: Vec::new() };
+    };
     let mut posibles: Vec<String> = item.aderezos.iter().filter(|a| disponibles.contains(a)).cloned().collect();
     let mut elegidos = Vec::new();
     if !posibles.is_empty() && !azar.chance(0.25) {
@@ -277,8 +301,12 @@ pub fn evaluar(
     let dudosa = if entregado.frescura.is_some_and(|f| f < crate::heladera::FRESCURA_DUDOSA) { 1.0 } else { 0.0 };
     let espera = 1.5 * paciencia_usada.clamp(0.0, 1.0);
     let estrellas = (5.0 - faltan - 0.5 * sobran - pasado - dudosa - espera).clamp(1.0, 5.0);
-    let propina = precio * PROPINA_MAX * ((estrellas - 3.0) / 2.0).max(0.0);
-    Ok(Evaluacion { estrellas, pago: precio, propina })
+    Ok(Evaluacion { estrellas, pago: precio, propina: propina(precio, estrellas) })
+}
+
+/// REQ-CLI-09: propina de hasta 20% (0% con 3 estrellas o menos, 20% con 5).
+pub fn propina(precio: f32, estrellas: f32) -> f32 {
+    precio * PROPINA_MAX * ((estrellas - 3.0) / 2.0).max(0.0)
 }
 
 /// "★★★★☆"

@@ -9,6 +9,7 @@ mod bloque_stock; // SPEC-004
 mod carrito; // SPEC-006
 mod cartel; // SPEC-009 (cartel de cerrado)
 mod ciudad; // SPEC-013
+mod cobro; // SPEC-020 (caja y vuelto)
 mod comida; // SPEC-002/003/005
 mod datos;
 mod dia_noche; // SPEC-007

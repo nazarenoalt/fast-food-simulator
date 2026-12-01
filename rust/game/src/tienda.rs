@@ -32,6 +32,8 @@ pub struct Tienda {
     panel: Option<Gd<PanelContainer>>,
     saldo: Option<Gd<Label>>,
     pendientes: Option<Gd<Label>>,
+    /// REQ-PRE-01: renglón de precio de cada producto (id y su etiqueta).
+    precios: Vec<(String, Gd<Label>)>,
 }
 
 impl Tienda {
@@ -69,8 +71,8 @@ impl ICanvasLayer for Tienda {
         panel.set_anchors_preset(LayoutPreset::CENTER);
         panel.set_offset(Side::LEFT, -330.0);
         panel.set_offset(Side::RIGHT, 330.0);
-        panel.set_offset(Side::TOP, -260.0);
-        panel.set_offset(Side::BOTTOM, 260.0);
+        panel.set_offset(Side::TOP, -320.0);
+        panel.set_offset(Side::BOTTOM, 320.0);
         let mut v = VBoxContainer::new_alloc();
         v.add_theme_constant_override("separation", 8);
         panel.add_child(&v);
@@ -103,6 +105,33 @@ impl ICanvasLayer for Tienda {
             v.add_child(&fila);
         }
         v.add_child(&HSeparator::new_alloc());
+
+        // REQ-PRE-01: precios de venta, de a $1.
+        let mut titulo_precios = Label::new_alloc();
+        titulo_precios.set_text("Precios de venta (más caro: menos clientes y peor fama)");
+        v.add_child(&titulo_precios);
+        let mut precios = Vec::new();
+        for p in catalogo().productos.iter().filter(|p| p.precio.is_some()) {
+            let mut fila = HBoxContainer::new_alloc();
+            let mut l = Label::new_alloc();
+            l.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            fila.add_child(&l);
+            for (texto, pasos) in [("−", -1), ("+", 1)] {
+                let mut boton = Button::new_alloc();
+                boton.set_text(texto);
+                boton.set_custom_minimum_size(Vector2::new(36.0, 0.0));
+                let (id, tienda) = (p.id.clone(), yo.clone());
+                boton.signals().pressed().connect(move || {
+                    if let Some(mut n) = util::unico::<Negocio>(&tienda, negocio::GRUPO) {
+                        n.bind_mut().ajustar_precio(&id, pasos);
+                    }
+                });
+                fila.add_child(&boton);
+            }
+            v.add_child(&fila);
+            precios.push((p.id.clone(), l));
+        }
+        v.add_child(&HSeparator::new_alloc());
         let pendientes = Label::new_alloc();
         v.add_child(&pendientes);
         let mut ayuda = Label::new_alloc();
@@ -115,6 +144,7 @@ impl ICanvasLayer for Tienda {
         self.panel = Some(panel);
         self.saldo = Some(saldo);
         self.pendientes = Some(pendientes);
+        self.precios = precios;
     }
 
     fn process(&mut self, _delta: f64) {
@@ -131,6 +161,16 @@ impl ICanvasLayer for Tienda {
             let b = n.bind();
             (b.saldo(), b.pendientes_texto())
         };
+        for (id, l) in &mut self.precios {
+            let b = n.bind();
+            let nombre = catalogo().producto(id).map(|p| p.nombre.clone()).unwrap_or_default();
+            l.set_text(&format!(
+                "{}: {} (referencia {})",
+                carrito_core::aderezos::capitalizar(&nombre),
+                plata(b.precio(id)),
+                plata(b.referencia(id))
+            ));
+        }
         if let Some(l) = &mut self.saldo {
             l.set_text(&format!("En la caja: {}", plata(saldo)));
         }

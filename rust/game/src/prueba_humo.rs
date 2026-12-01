@@ -670,7 +670,13 @@ impl INode for PruebaHumo {
         let mundo = self.mundo();
         match self.paso {
             // Esperar a que todo se construya y se asiente.
-            0 => self.esperar(30),
+            0 => {
+                // REQ-PRE-06: las pruebas de venta cobran justo; el vuelto se prueba aparte.
+                if let Some(mut n) = todos::<Negocio>(&mundo).pop() {
+                    n.bind_mut().set_pagos_justos(true);
+                }
+                self.esperar(30)
+            }
             1 => {
                 // REQ-JUG-08: el jugador aparece detrás del mostrador.
                 let jugadores = todos::<Jugador>(&mundo);
@@ -1351,6 +1357,8 @@ impl INode for PruebaHumo {
                     &format!("REQ-CLI-04 la hamburguesa cocida se paga (caja {} → {saldo})", self.saldo_antes),
                 );
 
+                self.probar_precios_y_vuelto();
+
                 // CA-SON-03: el audio (aunque sea el driver Dummy) existe y no rompe nada.
                 let sonidos = todos::<Sonido>(&mundo);
                 self.chequear(sonidos.len() == 1, "REQ-SON-01 hay un nodo central de sonido");
@@ -1597,5 +1605,55 @@ impl PruebaHumo {
         if let Some(mut j) = todos::<Jugador>(mundo).pop() {
             j.set_global_position(pos + Vector3::new(0.0, 0.05, 1.0));
         }
+    }
+}
+
+impl PruebaHumo {
+    /// SPEC-020: precios de venta y vuelto, sobre el nodo del negocio.
+    fn probar_precios_y_vuelto(&mut self) {
+        let mundo = self.mundo();
+        let Some(mut n) = todos::<Negocio>(&mundo).pop() else { return };
+        // REQ-PRE-01: de a $1, entre la mitad y el doble.
+        let r = n.bind().referencia("pancho");
+        let subido = n.bind_mut().ajustar_precio("pancho", 5);
+        let tope = n.bind_mut().ajustar_precio("pancho", 100);
+        self.chequear(
+            subido == r + 5.0 && tope == r * 2.0,
+            &format!("REQ-PRE-01 el pancho sube de a $1 hasta el doble ({r} → {subido} → {tope})"),
+        );
+        // REQ-PRE-04: más caro, llegan menos clientes.
+        let menu = ["pancho".to_string()];
+        self.chequear(n.bind().factor_llegada(&menu) < 1.0, "REQ-PRE-04 con el pancho caro llegan menos clientes");
+        n.bind_mut().ajustar_precio("pancho", -100);
+        let r2 = n.bind_mut().ajustar_precio("pancho", (r / 2.0) as i32);
+        self.chequear(r2 == r, "REQ-PRE-01 vuelve al precio de referencia");
+
+        // CA-PRE-02: paga $20 una hamburguesa de $14; le doy $5 + $1.
+        let ev = carrito_core::clientes::Evaluacion { estrellas: 4.0, pago: 14.0, propina: 0.0 };
+        let mut azar = carrito_core::azar::Azar::new(1);
+        let antes = n.bind().saldo();
+        n.bind_mut().set_pago_forzado(Some(20.0));
+        let espera = n.bind_mut().cobrar(999, ev, &mut azar);
+        n.bind_mut().sumar_vuelto(5.0);
+        n.bind_mut().sumar_vuelto(1.0);
+        let frase = n.bind_mut().dar_vuelto().unwrap_or_default();
+        let resueltos = n.bind_mut().tomar_resueltos();
+        let saldo = n.bind().saldo();
+        self.chequear(
+            espera == Err(20.0) && (saldo - antes - 14.0).abs() < 0.01 && resueltos.len() == 1,
+            &format!("CA-PRE-02 vuelto justo: la caja sube $14 ({antes} → {saldo}, \"{frase}\")"),
+        );
+        // CA-PRE-03: $4 en vez de $6: se queja y da menos estrellas.
+        n.bind_mut().set_pago_forzado(Some(20.0));
+        let _ = n.bind_mut().cobrar(998, ev, &mut azar);
+        n.bind_mut().sumar_vuelto(2.0);
+        n.bind_mut().sumar_vuelto(2.0);
+        let frase = n.bind_mut().dar_vuelto().unwrap_or_default();
+        let resueltos = n.bind_mut().tomar_resueltos();
+        let estrellas = resueltos.first().map(|r| r.2.estrellas).unwrap_or(5.0);
+        self.chequear(
+            frase.contains("faltan") && estrellas < ev.estrellas,
+            &format!("CA-PRE-03 vuelto de menos: se queja (\"{frase}\", {estrellas} estrellas)"),
+        );
     }
 }
