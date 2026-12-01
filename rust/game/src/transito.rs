@@ -4,11 +4,13 @@ use carrito_core::autos::{self, AutoInicial, Recorrido};
 use carrito_core::azar::Azar;
 use carrito_core::ciudad;
 use carrito_core::forma::TipoPieza;
+use carrito_core::sonido;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{AnimatableBody3D, BoxShape3D, INode3D, Node3D};
 use godot::prelude::*;
 
 use crate::peaton;
+use crate::sonido as sonido_juego;
 use crate::{formas, nocturno, util};
 
 /// Grupo del nodo `Autos` (para que la gente mire si viene un auto, REQ-AMB-18).
@@ -23,8 +25,6 @@ struct Auto {
     v: f32,
     crucero: f32,
     color: [f32; 3],
-    /// Ya pasó cerca del jugador (para sonar una sola vez por pasada). REQ-SON-08
-    cerca: bool,
 }
 
 #[derive(GodotClass)]
@@ -102,7 +102,7 @@ impl Autos {
             Transform3D::new(Basis::IDENTITY, Vector3::new(0.0, 0.75, 0.0)),
         ));
         nodo.add_child(&cuerpo);
-        Auto { nodo, ruedas, carril: a.carril, s: a.s, v: a.crucero, crucero: a.crucero, color: c, cerca: false }
+        Auto { nodo, ruedas, carril: a.carril, s: a.s, v: a.crucero, crucero: a.crucero, color: c }
     }
 
     /// Lo recorrido por cada auto en su carril.
@@ -201,16 +201,14 @@ impl INode3D for Autos {
             let (p, d) = rec.punto(a.s);
             a.nodo.set_position(Vector3::new(p[0], 0.0, p[1]));
             a.nodo.set_rotation(Vector3::new(0.0, rumbo(d), 0.0));
-            // REQ-SON-08: un auto que pasa cerca suena una vez por pasada.
-            if let Some(j) = jugador {
-                let dist = Vector2::new(p[0] - j.x, p[1] - j.z).length();
-                if dist < 14.0 && !a.cerca && a.v > 3.0 {
-                    a.cerca = true;
-                    let donde = Vector3::new(p[0], 1.0, p[1]);
-                    crate::sonido::sonar_en(&yo, carrito_core::sonido::ids::AUTO_PASA, donde);
-                } else if dist > 22.0 {
-                    a.cerca = false;
-                }
+            // REQ-SON-11: cada auto lleva su motor; se lo oye pasar por la distancia y el tono.
+            let hacia = jugador.map(|j| Vector2::new(j.x - p[0], j.z - p[1]));
+            let oye = hacia.is_some_and(|h| h.length() < sonido::DISTANCIA_MOTOR);
+            sonido_juego::bucle(&a.nodo, sonido::ids::AUTO_MOTOR, oye);
+            if let (true, Some(h)) = (oye, hacia) {
+                let acercamiento = a.v * Vector2::new(d[0], d[1]).dot(h.normalized());
+                let tono = sonido::tono_motor(a.v, acercamiento, sonido::variacion_auto(i));
+                sonido_juego::tono_bucle(&a.nodo, sonido::ids::AUTO_MOTOR, tono);
             }
             for r in &mut a.ruedas {
                 r.rotate_z(-a.v * dt / 0.33);

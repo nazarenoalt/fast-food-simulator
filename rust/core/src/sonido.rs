@@ -14,6 +14,8 @@ pub mod ids {
     pub const MURMULLO_PLAZA: &str = "murmullo_plaza";
     pub const VIENTO: &str = "viento";
     pub const LLUVIA: &str = "lluvia";
+    /// REQ-SON-07: la lluvia oída bajo el techo del carrito (preparada para SPEC-023).
+    pub const LLUVIA_INTERIOR: &str = "lluvia_interior";
     pub const MUSICA: &str = "musica_tranquila";
     pub const HERVIDOR_INTERRUPTOR: &str = "hervidor_interruptor";
     pub const HERVIDOR_HIERVE: &str = "hervidor_hierve";
@@ -34,19 +36,23 @@ pub mod ids {
     pub const COBRO: &str = "cobro";
     pub const CAMPANITA: &str = "campanita";
     pub const PASOS_JUGADOR: &str = "pasos_jugador";
-    pub const AUTO_PASA: &str = "auto_pasa";
+    /// REQ-SON-11: motor en bucle de cada auto (no hay un efecto suelto de pasada).
+    pub const AUTO_MOTOR: &str = "auto_motor";
     pub const PALOMA_ALETEO: &str = "paloma_aleteo";
     pub const TIENDA_ABRIR: &str = "tienda_abrir";
     /// Puerta de una base de carrito (REQ-CAR-13): no es la de la heladera.
     pub const CARRITO_PUERTA: &str = "carrito_puerta";
+    /// REQ-SON-08: compuerta metálica de una alacena (puerta o cajón, REQ-AMP-06).
+    pub const ALACENA_PUERTA: &str = "alacena_puerta";
 
     /// Todos, para validar los datos.
-    pub const TODOS: [&str; 29] = [
+    pub const TODOS: [&str; 31] = [
         PAJAROS,
         GRILLOS,
         MURMULLO_PLAZA,
         VIENTO,
         LLUVIA,
+        LLUVIA_INTERIOR,
         MUSICA,
         HERVIDOR_INTERRUPTOR,
         HERVIDOR_HIERVE,
@@ -67,10 +73,11 @@ pub mod ids {
         COBRO,
         CAMPANITA,
         PASOS_JUGADOR,
-        AUTO_PASA,
+        AUTO_MOTOR,
         PALOMA_ALETEO,
         TIENDA_ABRIR,
         CARRITO_PUERTA,
+        ALACENA_PUERTA,
     ];
 }
 
@@ -259,6 +266,24 @@ pub struct Capa {
     pub nivel: f32,
 }
 
+/// REQ-SON-11: el motor de un auto se oye solo a menos de esta distancia (m).
+pub const DISTANCIA_MOTOR: f32 = 30.0;
+/// Velocidad del sonido en el aire (m/s), para el Doppler.
+const VELOCIDAD_SONIDO: f32 = 343.0;
+
+/// REQ-SON-11: tono del motor de un auto. `velocidad` en m/s; `acercamiento` es cuánto se
+/// acerca al oyente (m/s, negativo si se aleja); `variacion` (0,9 a 1,1) distingue a cada auto.
+pub fn tono_motor(velocidad: f32, acercamiento: f32, variacion: f32) -> f32 {
+    let base = variacion.clamp(0.9, 1.1) * (0.8 + 0.02 * velocidad.max(0.0));
+    let doppler = VELOCIDAD_SONIDO / (VELOCIDAD_SONIDO - acercamiento.clamp(-100.0, 100.0));
+    (base * doppler).clamp(0.5, 2.0)
+}
+
+/// REQ-SON-11: variación de tono de un auto según su número (siempre la misma para ese auto).
+pub fn variacion_auto(i: usize) -> f32 {
+    0.9 + 0.05 * (i % 5) as f32
+}
+
 /// REQ-SON-05: 1 de día, 0 de noche, con un fundido de 30 min alrededor del sol.
 pub fn nivel_dia(minuto: f32) -> f32 {
     let salida = SALIDA_SOL as f32;
@@ -368,13 +393,42 @@ mod tests {
     fn req_son_02_ambiente_y_musica_son_de_fondo_y_las_acciones_efectos() {
         let datos = sonidos_reales();
         let de = |id: &str| datos.iter().find(|s| s.id == id).unwrap();
-        for id in [ids::PAJAROS, ids::GRILLOS, ids::MURMULLO_PLAZA, ids::VIENTO, ids::LLUVIA] {
+        for id in [ids::PAJAROS, ids::GRILLOS, ids::MURMULLO_PLAZA, ids::VIENTO, ids::LLUVIA, ids::LLUVIA_INTERIOR] {
             assert_eq!((de(id).bus, de(id).bucle, de(id).espacial), (Bus::Ambiente, true, false), "{id}");
         }
         assert_eq!(de(ids::MUSICA).bus, Bus::Musica);
         assert!(de(ids::HERVIDOR_HIERVE).espacial && de(ids::HERVIDOR_HIERVE).bucle);
         assert!(de(ids::CAMPANITA).espacial && de(ids::CAMPANITA).enfriamiento > 0.0);
         assert!(de(ids::AGARRAR).archivos.len() > 1, "variantes para no repetir");
+        // REQ-SON-11: el motor es un bucle espacial que llega hasta donde se lo hace sonar.
+        let motor = de(ids::AUTO_MOTOR);
+        assert!(motor.espacial && motor.bucle && motor.distancia_max >= DISTANCIA_MOTOR);
+    }
+
+    #[test]
+    fn req_son_11_el_motor_sube_de_tono_al_acercarse_y_baja_al_alejarse() {
+        let quieto = tono_motor(10.0, 0.0, 1.0);
+        assert!((quieto - 1.0).abs() < 1e-6, "a 10 m/s y de costado, tono 1");
+        assert!(tono_motor(10.0, 10.0, 1.0) > quieto);
+        assert!(tono_motor(10.0, -10.0, 1.0) < quieto);
+        // Más rápido, más agudo; y siempre entre 0,5 y 2.
+        assert!(tono_motor(15.0, 0.0, 1.0) > tono_motor(5.0, 0.0, 1.0));
+        assert_eq!(tono_motor(500.0, 300.0, 1.1), 2.0);
+        for v in [0.0, 5.0, 13.0, 40.0] {
+            for acerc in [-300.0, -13.0, 0.0, 13.0, 300.0] {
+                assert!((0.5..=2.0).contains(&tono_motor(v, acerc, 0.9)));
+            }
+        }
+    }
+
+    #[test]
+    fn req_son_11_cada_auto_tiene_su_variacion_entre_0_9_y_1_1() {
+        for i in 0..20 {
+            let v = variacion_auto(i);
+            assert!((0.9..=1.1).contains(&v), "{v}");
+            assert_eq!(v, variacion_auto(i), "siempre la misma");
+        }
+        assert_ne!(variacion_auto(0), variacion_auto(1));
     }
 
     #[test]

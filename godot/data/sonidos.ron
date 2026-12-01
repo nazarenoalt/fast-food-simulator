@@ -10,8 +10,10 @@
     (id: "murmullo_plaza", archivos: ["murmullo_plaza.ogg"], bus: Ambiente, volumen_db: -10, bucle: true),
     // Viento suave
     (id: "viento", archivos: ["viento_suave.ogg"], bus: Ambiente, volumen_db: -14, bucle: true),
-    // Lluvia (preparada: llega con SPEC-023)
+    // Lluvia afuera (preparada: llega con SPEC-023)
     (id: "lluvia", archivos: ["lluvia.ogg"], bus: Ambiente, volumen_db: -8, bucle: true),
+    // Lluvia oída bajo el techo del carrito, más apagada (preparada: SPEC-023). REQ-SON-07
+    (id: "lluvia_interior", archivos: ["lluvia_interior.ogg"], bus: Ambiente, volumen_db: -10, bucle: true),
     // Música de fondo tranquila (estéreo, opcional)
     (id: "musica_tranquila", archivos: ["musica_tranquila.ogg"], bus: Musica, volumen_db: -10, bucle: true),
     // Interruptor del hervidor
@@ -46,18 +48,20 @@
     (id: "sacar_bolsa", archivos: ["bolsa_abre.ogg"], bus: Efectos, volumen_db: -4, espacial: true, distancia_max: 8, enfriamiento: 0.2),
     // Sacar algo de una caja de cartón
     (id: "sacar_caja", archivos: ["caja_carton.ogg"], bus: Efectos, volumen_db: -4, espacial: true, distancia_max: 8, enfriamiento: 0.2),
-    // Caja registradora al cobrar
-    (id: "cobro", archivos: ["caja_registradora.ogg"], bus: Efectos, volumen_db: -2, enfriamiento: 0.5),
+    // Monedas sutiles al cobrar (sin caja registradora)
+    (id: "cobro", archivos: ["monedas_1.ogg", "monedas_2.ogg"], bus: Efectos, volumen_db: -8, enfriamiento: 0.5),
     // Campanita de cliente que llega
     (id: "campanita", archivos: ["campanita_1.ogg", "campanita_2.ogg"], bus: Efectos, volumen_db: -4, espacial: true, distancia_max: 25, enfriamiento: 1),
     // Pasos del jugador
     (id: "pasos_jugador", archivos: ["paso_1.ogg", "paso_2.ogg", "paso_3.ogg", "paso_4.ogg"], bus: Efectos, volumen_db: -14, enfriamiento: 0.2),
-    // Auto que pasa cerca
-    (id: "auto_pasa", archivos: ["auto_pasa_1.ogg", "auto_pasa_2.ogg"], bus: Efectos, volumen_db: -8, espacial: true, distancia_max: 35, enfriamiento: 2),
+    // Motor de cada auto, en bucle: se lo oye pasar por la distancia y el tono (REQ-SON-11)
+    (id: "auto_motor", archivos: ["auto_motor.ogg"], bus: Efectos, volumen_db: -16, espacial: true, distancia_max: 30, bucle: true),
     // Palomas que salen volando
     (id: "paloma_aleteo", archivos: ["paloma_aleteo_1.ogg", "paloma_aleteo_2.ogg"], bus: Efectos, volumen_db: -6, espacial: true, distancia_max: 20, enfriamiento: 1),
     // Abrir el panel del proveedor
     (id: "tienda_abrir", archivos: ["tienda_abre.ogg"], bus: Efectos, volumen_db: -8, enfriamiento: 0.2),
     // Puerta de chapa de una base de carrito: carro grande y kiosco (REQ-CAR-13). No es la de la heladera.
     (id: "carrito_puerta", archivos: ["puerta_carrito_abre.ogg", "puerta_carrito_cierra.ogg"], bus: Efectos, volumen_db: -4, espacial: true, distancia_max: 10, enfriamiento: 0.3),
+    // Compuerta metálica de una alacena: puerta o cajón (REQ-AMP-06)
+    (id: "alacena_puerta", archivos: ["alacena_abre.ogg"], bus: Efectos, volumen_db: -6, espacial: true, distancia_max: 8, enfriamiento: 0.2),
 ]

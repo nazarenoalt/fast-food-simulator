@@ -430,6 +430,17 @@ pub fn sonar_en(desde: &Gd<impl Inherits<Node>>, id: &str, pos: Vector3) {
     }
 }
 
+/// Cambia el tono de un sonido continuo de `dueno` (1 = normal), si está sonando. REQ-SON-11
+pub fn tono_bucle(dueno: &Gd<Node3D>, id: &str, tono: f32) {
+    let Some(mut s) = util::unico::<Sonido>(dueno, GRUPO) else { return };
+    let mut s = s.bind_mut();
+    if let Some(b) = s.bucles.get_mut(&(dueno.instance_id(), id.to_string()))
+        && b.jugador.is_instance_valid()
+    {
+        b.jugador.set_pitch_scale(tono);
+    }
+}
+
 /// Enciende o apaga un sonido continuo pegado a `dueno`. REQ-SON-08
 pub fn bucle(dueno: &Gd<Node3D>, id: &str, activo: bool) {
     if let Some(mut s) = util::unico::<Sonido>(dueno, GRUPO) {

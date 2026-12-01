@@ -17,16 +17,19 @@ pub struct PuertaCarrito {
     pieza: Option<Gd<Node3D>>,
     /// REQ-AMP-06: cajón (sale hacia −Z) en vez de puerta (gira en Y).
     cajon: bool,
+    /// REQ-SON-08: la puerta de la base suena distinto que la compuerta de una alacena.
+    sonido: &'static str,
 }
 
 #[godot_api]
 impl PuertaCarrito {
     /// Abre o cierra la puerta, con su sonido (que no es el de la heladera). REQ-CAR-13
+    /// Las alacenas suenan a compuerta metálica. REQ-SON-08
     #[func]
     pub fn alternar(&mut self) {
         self.estado.alternar();
         let pos = self.base().get_global_position();
-        sonido::sonar_en(&self.to_gd(), ids::CARRITO_PUERTA, pos);
+        sonido::sonar_en(&self.to_gd(), self.sonido, pos);
     }
 }
 
@@ -48,8 +51,15 @@ impl PuertaCarrito {
         cajon: bool,
     ) -> Option<Gd<Self>> {
         let mut padre = pieza.get_parent()?;
-        let mut nodo =
-            Gd::from_init_fn(|base| Self { base, estado: EstadoPuerta::nueva(apertura, abierta), pieza: None, cajon });
+        // Solo la puerta de la base se llama "Puerta"; las demás son de alacenas (REQ-AMP-06).
+        let sonido = if nombre == "Puerta" { ids::CARRITO_PUERTA } else { ids::ALACENA_PUERTA };
+        let mut nodo = Gd::from_init_fn(|base| Self {
+            base,
+            estado: EstadoPuerta::nueva(apertura, abierta),
+            pieza: None,
+            cajon,
+            sonido,
+        });
         nodo.set_name(nombre);
         let t = pieza.get_transform();
         nodo.set_transform(Transform3D::new(Basis::IDENTITY, t.origin));
