@@ -32,6 +32,8 @@ pub struct Tienda {
     panel: Option<Gd<PanelContainer>>,
     saldo: Option<Gd<Label>>,
     pendientes: Option<Gd<Label>>,
+    /// REQ-OBJ-07: botón de compra de cada bloque, con el precio ya con descuento.
+    botones: Vec<(f32, Gd<Button>)>,
     /// REQ-PRE-01: renglón de precio de cada producto (id y su etiqueta).
     precios: Vec<(String, Gd<Label>)>,
 }
@@ -87,6 +89,7 @@ impl ICanvasLayer for Tienda {
 
         // REQ-PRO-01: un renglón por bloque, con su botón.
         let yo = self.to_gd();
+        let mut botones = Vec::new();
         for b in &catalogo().bloques {
             let mut fila = HBoxContainer::new_alloc();
             let mut l = Label::new_alloc();
@@ -102,6 +105,7 @@ impl ICanvasLayer for Tienda {
                 t.bind_mut().comprar(&id);
             });
             fila.add_child(&boton);
+            botones.push((b.precio, boton));
             v.add_child(&fila);
         }
         v.add_child(&HSeparator::new_alloc());
@@ -145,6 +149,7 @@ impl ICanvasLayer for Tienda {
         self.saldo = Some(saldo);
         self.pendientes = Some(pendientes);
         self.precios = precios;
+        self.botones = botones;
     }
 
     fn process(&mut self, _delta: f64) {
@@ -161,6 +166,17 @@ impl ICanvasLayer for Tienda {
             let b = n.bind();
             (b.saldo(), b.pendientes_texto())
         };
+        // REQ-OBJ-07: precios del proveedor con el descuento del nivel.
+        let nivel = n.bind().nivel();
+        for (precio, boton) in &mut self.botones {
+            let con = n.bind().precio_bloque(*precio);
+            let texto = if nivel > 1 {
+                format!("Comprar {} (nivel {nivel})", plata(con))
+            } else {
+                format!("Comprar {}", plata(con))
+            };
+            boton.set_text(&texto);
+        }
         for (id, l) in &mut self.precios {
             let b = n.bind();
             let nombre = catalogo().producto(id).map(|p| p.nombre.clone()).unwrap_or_default();

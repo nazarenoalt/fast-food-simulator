@@ -20,7 +20,7 @@ La plata que entra y sale, y la fama del puesto, para que vender bien tenga sent
 - **REQ-ECO-04** Reputación de 0 a 5 estrellas; arranca en 3. Con cada cliente se acerca un
   10% a las estrellas que dio: `rep = rep + (estrellas − rep) × 0,1`.
 - **REQ-ECO-05** Estadísticas del día: ventas, ingresos, gastos, clientes atendidos y
-  perdidos. Al pasar las 00:00 se muestra el resumen del día que terminó y se reinician.
+  perdidos (y objetivos cumplidos, REQ-OBJ-08). Al pasar las 00:00 se muestra el resumen del día que terminó y se reinician.
 - **REQ-ECO-06** La pantalla muestra siempre la caja y la reputación.
 
 ## Criterios de aceptación

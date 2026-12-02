@@ -31,6 +31,13 @@
    comiendo; si dice "Pago con $20", apretá V, armá el vuelto con las monedas y billetes y
    tocá "Dar vuelto". Si le das de menos se queja; si tardás más de 30 s se va sin él.
 
+## Objetivos y nivel
+Cada día hay 3 objetivos (arriba a la derecha, debajo de la caja): vender tantos productos,
+facturar tanta plata, atender bien, dar vueltos justos, comprarle al proveedor o que no se
+vaya nadie enojado. Al cumplirlos cobrás un premio y sumás puntos; cada venta también da un
+punto. Con puntos sube el **nivel del puesto**, y cada nivel te da 3% de descuento en el
+proveedor (hasta 24%). A las 00:00 salen objetivos nuevos ([SPEC-021](specs/021-progresion.md)).
+
 ## Precios
 En el panel del proveedor (Tab) cambiás el precio de cada producto con − y +, de la mitad al
 doble del de referencia. Más caro deja más plata por venta, pero lo piden menos, llegan menos

@@ -25,6 +25,8 @@ pub struct Hud {
     puntero: Option<Gd<Control>>,
     reloj: Option<Gd<Label>>,
     caja: Option<Gd<Label>>,
+    /// REQ-OBJ-04: objetivos del día y nivel, debajo de la caja.
+    objetivos: Option<Gd<Label>>,
     avisos: Option<Gd<VBoxContainer>>,
     vivos: Vec<(Gd<Label>, f32)>,
     resumen: Option<Gd<Label>>,
@@ -159,10 +161,18 @@ impl ICanvasLayer for Hud {
         ubicar(&mut caja, LayoutPreset::TOP_RIGHT, -360.0, 46.0, -20.0, 76.0);
         raiz.add_child(&caja);
 
+        // REQ-OBJ-04: objetivos del día, siempre visibles.
+        let mut objetivos = etiqueta("", 16);
+        objetivos.set_horizontal_alignment(HorizontalAlignment::RIGHT);
+        objetivos.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.9));
+        ubicar(&mut objetivos, LayoutPreset::TOP_RIGHT, -460.0, 80.0, -20.0, 180.0);
+        raiz.add_child(&objetivos);
+        self.objetivos = Some(objetivos);
+
         let mut ayuda = etiqueta(
             "WASD moverse · Shift correr · Espacio saltar\n\
              Clic agarrar / colocar donde apunta la cruz · Clic derecho tirar · E usar\n\
-             Tab proveedor · B armar el carrito · T tiempo ×30 · C traer cliente (prueba) · Esc soltar el mouse",
+             Tab proveedor y precios · V caja (vuelto) · B armar el carrito · T tiempo ×30 · C traer cliente (prueba) · Esc soltar el mouse",
             15,
         );
         ayuda.set_position(Vector2::new(16.0, 12.0));
@@ -201,9 +211,15 @@ impl ICanvasLayer for Hud {
             }
         }
         if let Some(n) = util::unico::<Negocio>(&yo, negocio::GRUPO) {
-            let texto = n.bind().texto_hud();
+            let (texto, objetivos) = {
+                let b = n.bind();
+                (b.texto_hud(), b.texto_objetivos())
+            };
             if let Some(c) = &mut self.caja {
                 c.set_text(&texto);
+            }
+            if let Some(o) = &mut self.objetivos {
+                o.set_text(&objetivos);
             }
         }
         // Avisos que se apagan solos.

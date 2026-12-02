@@ -1358,6 +1358,7 @@ impl INode for PruebaHumo {
                 );
 
                 self.probar_precios_y_vuelto();
+                self.probar_objetivos();
 
                 // CA-SON-03: el audio (aunque sea el driver Dummy) existe y no rompe nada.
                 let sonidos = todos::<Sonido>(&mundo);
@@ -1633,7 +1634,7 @@ impl PruebaHumo {
         let mut azar = carrito_core::azar::Azar::new(1);
         let antes = n.bind().saldo();
         n.bind_mut().set_pago_forzado(Some(20.0));
-        let espera = n.bind_mut().cobrar(999, ev, &mut azar);
+        let espera = n.bind_mut().cobrar(999, "hamburguesa", ev, &mut azar);
         n.bind_mut().sumar_vuelto(5.0);
         n.bind_mut().sumar_vuelto(1.0);
         let frase = n.bind_mut().dar_vuelto().unwrap_or_default();
@@ -1645,7 +1646,7 @@ impl PruebaHumo {
         );
         // CA-PRE-03: $4 en vez de $6: se queja y da menos estrellas.
         n.bind_mut().set_pago_forzado(Some(20.0));
-        let _ = n.bind_mut().cobrar(998, ev, &mut azar);
+        let _ = n.bind_mut().cobrar(998, "hamburguesa", ev, &mut azar);
         n.bind_mut().sumar_vuelto(2.0);
         n.bind_mut().sumar_vuelto(2.0);
         let frase = n.bind_mut().dar_vuelto().unwrap_or_default();
@@ -1654,6 +1655,57 @@ impl PruebaHumo {
         self.chequear(
             frase.contains("faltan") && estrellas < ev.estrellas,
             &format!("CA-PRE-03 vuelto de menos: se queja (\"{frase}\", {estrellas} estrellas)"),
+        );
+    }
+}
+
+impl PruebaHumo {
+    /// SPEC-021: objetivos del día, premio y nivel, sobre el nodo del negocio.
+    fn probar_objetivos(&mut self) {
+        use carrito_core::progresion::{DefObjetivo, Tipo};
+        let mundo = self.mundo();
+        let Some(mut n) = todos::<Negocio>(&mundo).pop() else { return };
+        // CA-OBJ-01: tres objetivos de tipos distintos.
+        let tipos: Vec<Tipo> = n.bind().progresion().objetivos.iter().map(|o| o.def.tipo).collect();
+        let distintos = tipos.iter().enumerate().all(|(i, t)| !tipos[..i].contains(t));
+        self.chequear(tipos.len() == 3 && distintos, &format!("CA-OBJ-01 hay 3 objetivos distintos ({tipos:?})"));
+        self.chequear(n.bind().texto_hud().contains("Nivel"), "REQ-OBJ-06 el nivel se ve en pantalla");
+
+        // CA-OBJ-02: "Vender 3 panchos", vendo tres y cobro el premio.
+        let def = DefObjetivo {
+            id: "prueba".into(),
+            tipo: Tipo::Vender,
+            producto: Some("pancho".into()),
+            meta: 3,
+            premio: 20.0,
+            xp: 10,
+        };
+        n.bind_mut().set_objetivos(vec![def]);
+        let antes = n.bind().saldo();
+        let ev = carrito_core::clientes::Evaluacion { estrellas: 3.0, pago: 10.0, propina: 0.0 };
+        let mut azar = carrito_core::azar::Azar::new(2);
+        for i in 0..3 {
+            n.bind_mut().set_pago_forzado(Some(10.0));
+            let _ = n.bind_mut().cobrar(900 + i, "pancho", ev, &mut azar);
+        }
+        let cumplido = n.bind().progresion().objetivos.first().is_some_and(|o| o.cumplido);
+        let saldo = n.bind().saldo();
+        let texto = n.bind().texto_objetivos();
+        self.chequear(
+            cumplido && (saldo - antes - 50.0).abs() < 0.01 && texto.contains("☑ Vender 3 panchos"),
+            &format!("CA-OBJ-02 vendo 3 panchos: objetivo cumplido y premio (caja {antes} → {saldo})"),
+        );
+
+        // CA-OBJ-03: con 50 puntos, nivel 2 y el proveedor cobra 3% menos.
+        let xp = n.bind().progresion().xp;
+        if xp < 50 {
+            n.bind_mut().sumar_xp(50 - xp);
+        }
+        let nivel = n.bind().nivel();
+        let precio = n.bind().precio_bloque(10.0);
+        self.chequear(
+            nivel >= 2 && precio < 10.0,
+            &format!("CA-OBJ-03 con 50 puntos o más: nivel {nivel} y un bloque de $10 cuesta {precio}"),
         );
     }
 }

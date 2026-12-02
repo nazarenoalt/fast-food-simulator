@@ -1,0 +1,20 @@
+// Objetivos del día (SPEC-021). Cada día se sortean 3 de tipos distintos (REQ-OBJ-01).
+// tipo: Vender | Facturar | BienAtendidos | VueltoJusto | Abastecerse | SinEnojados.
+// producto: solo para Vender (si el carrito no lo cocina, no sale). premio en $, xp en puntos.
+[
+    (id: "vender_8", tipo: Vender, meta: 8, premio: 20, xp: 15),
+    (id: "vender_15", tipo: Vender, meta: 15, premio: 40, xp: 30),
+    (id: "vender_panchos", tipo: Vender, producto: Some("pancho"), meta: 6, premio: 25, xp: 20),
+    (id: "vender_hamburguesas", tipo: Vender, producto: Some("hamburguesa"), meta: 4, premio: 30, xp: 25),
+    (id: "vender_choripanes", tipo: Vender, producto: Some("choripan"), meta: 4, premio: 30, xp: 25),
+    (id: "vender_papas", tipo: Vender, producto: Some("papas_en_cajita"), meta: 4, premio: 25, xp: 20),
+    (id: "facturar_100", tipo: Facturar, meta: 100, premio: 20, xp: 15),
+    (id: "facturar_200", tipo: Facturar, meta: 200, premio: 40, xp: 30),
+    (id: "bien_atendidos_5", tipo: BienAtendidos, meta: 5, premio: 25, xp: 20),
+    (id: "bien_atendidos_10", tipo: BienAtendidos, meta: 10, premio: 45, xp: 35),
+    (id: "vuelto_justo_3", tipo: VueltoJusto, meta: 3, premio: 15, xp: 15),
+    (id: "vuelto_justo_6", tipo: VueltoJusto, meta: 6, premio: 30, xp: 25),
+    (id: "abastecerse_2", tipo: Abastecerse, meta: 2, premio: 10, xp: 10),
+    (id: "abastecerse_4", tipo: Abastecerse, meta: 4, premio: 20, xp: 20),
+    (id: "sin_enojados", tipo: SinEnojados, premio: 30, xp: 25),
+]

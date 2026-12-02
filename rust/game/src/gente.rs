@@ -660,7 +660,8 @@ impl Gente {
                         }
                         Ok(ev) => {
                             // REQ-PRE-06: paga con billetes; si hay vuelto, espera (REQ-PRE-07).
-                            let cobro = negocio.as_mut().map(|n| n.bind_mut().cobrar(id, ev, &mut self.azar));
+                            let cobro =
+                                negocio.as_mut().map(|n| n.bind_mut().cobrar(id, &pedido.producto, ev, &mut self.azar));
                             let c = self.clientes.get_mut(&id).unwrap();
                             comida.queue_free();
                             if let Some(Err(paga_con)) = cobro {

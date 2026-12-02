@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use carrito_core::clientes::{Evaluacion, estrellas_texto};
 use carrito_core::economia::{Caja, EstadisticasDia, Reputacion, plata};
 use carrito_core::precios::{self, CobroPendiente, Vuelto};
+use carrito_core::progresion::{self, DefObjetivo, Hecho, Progresion};
 use carrito_core::proveedor::{Proveedor, texto_llegada};
 use godot::classes::{INode, Node};
 use godot::prelude::*;
@@ -37,6 +38,11 @@ pub struct Negocio {
     /// Solo para pruebas: con cuánto paga el próximo cliente (None = al azar, REQ-PRE-06).
     pago_forzado: Option<f32>,
     pagos_justos: bool,
+    /// SPEC-021: objetivos posibles, los de hoy y la experiencia.
+    defs_objetivos: Vec<DefObjetivo>,
+    progresion: Progresion,
+    objetivos_listos: bool,
+    azar: carrito_core::azar::Azar,
 }
 
 #[godot_api]
@@ -55,11 +61,21 @@ impl INode for Negocio {
             resueltos: Vec::new(),
             pago_forzado: None,
             pagos_justos: false,
+            defs_objetivos: Vec::new(),
+            progresion: Progresion::default(),
+            objetivos_listos: false,
+            azar: carrito_core::azar::Azar::new(21),
         }
     }
 
     fn ready(&mut self) {
         self.base_mut().add_to_group(GRUPO);
+        // REQ-OBJ-01: objetivos posibles (sin el archivo, no hay objetivos y el juego sigue).
+        let texto = godot::classes::FileAccess::get_file_as_string("res://data/objetivos.ron").to_string();
+        match progresion::cargar(&texto) {
+            Ok(d) => self.defs_objetivos = d,
+            Err(e) => godot_warn!("Sin objetivos: {e}"),
+        }
     }
 
     fn physics_process(&mut self, delta: f64) {
@@ -76,14 +92,24 @@ impl INode for Negocio {
             (d.minuto_absoluto(), d.dia())
         };
 
+        // REQ-OBJ-01: los objetivos del primer día (cuando el carrito ya tiene su menú).
+        if !self.objetivos_listos {
+            self.sortear_objetivos();
+        }
         // REQ-ECO-05: al pasar las 00:00, resumen del día que terminó.
         if dia != self.dia_actual {
-            let texto = self.hoy.resumen(self.dia_actual);
+            // REQ-OBJ-02: "sin enojados" se cumple al terminar el día.
+            self.hecho(&Hecho::FinDia);
+            let cumplidos = self.progresion.cumplidos_hoy;
+            let total = self.progresion.objetivos.len();
+            // REQ-OBJ-08
+            let texto = format!("{} · objetivos cumplidos: {cumplidos}/{total}", self.hoy.resumen(self.dia_actual));
             if let Some(mut h) = util::unico::<Hud>(&yo, hud::GRUPO) {
                 h.bind_mut().mostrar_resumen(&texto);
             }
             self.hoy = EstadisticasDia::default();
             self.dia_actual = dia;
+            self.sortear_objetivos();
         }
 
         // REQ-PRO-04: lo que llegó aparece como paquetes sobre el pallet.
@@ -122,9 +148,79 @@ impl Negocio {
         );
     }
 
-    /// REQ-ECO-06
+    /// REQ-ECO-06, REQ-OBJ-06
     pub fn texto_hud(&self) -> String {
-        format!("Caja {}   ★ {:.1}", plata(self.caja.saldo), self.reputacion.0)
+        format!("Caja {}   ★ {:.1}   Nivel {}", plata(self.caja.saldo), self.reputacion.0, self.progresion.nivel())
+    }
+
+    /// REQ-OBJ-04, REQ-OBJ-06: objetivos del día y experiencia, para la pantalla.
+    pub fn texto_objetivos(&self) -> String {
+        let nivel = self.progresion.nivel();
+        let mut lineas =
+            vec![format!("Nivel {nivel} · {}/{} puntos", self.progresion.xp, progresion::xp_para_nivel(nivel + 1))];
+        for o in &self.progresion.objetivos {
+            let nombre =
+                o.def.producto.as_ref().and_then(|p| catalogo().producto(p)).map(|p| progresion::plural(&p.nombre));
+            lineas.push(o.renglon(nombre.as_deref()));
+        }
+        lineas.join("\n")
+    }
+
+    /// REQ-OBJ-01: sortea los objetivos de hoy según el menú del carrito.
+    fn sortear_objetivos(&mut self) {
+        let yo = self.to_gd();
+        let Some(carrito) = util::unico::<Carrito>(&yo, carrito::GRUPO) else { return };
+        let menu: Vec<String> = carrito.bind().menu().into_iter().map(|i| i.producto).collect();
+        let elegidos = progresion::sortear(&mut self.azar, &self.defs_objetivos, &menu);
+        self.progresion.nuevo_dia(elegidos);
+        self.objetivos_listos = true;
+    }
+
+    /// REQ-OBJ-03, REQ-OBJ-06: registra un hecho y paga los objetivos cumplidos.
+    fn hecho(&mut self, h: &Hecho) {
+        let antes = self.progresion.nivel();
+        let cumplidos = self.progresion.registrar(h);
+        let yo = self.to_gd();
+        for c in cumplidos {
+            self.caja.cobrar(c.premio);
+            self.hoy.ingreso(c.premio);
+            let nombre =
+                c.producto.as_ref().and_then(|p| catalogo().producto(p)).map(|p| progresion::plural(&p.nombre));
+            hud::avisar(
+                &yo,
+                &format!("¡Objetivo cumplido! {} (+{}, +{} puntos)", c.texto(nombre.as_deref()), plata(c.premio), c.xp),
+            );
+        }
+        let ahora = self.progresion.nivel();
+        if ahora > antes {
+            let d = (progresion::descuento(ahora) * 100.0).round();
+            hud::avisar(&yo, &format!("¡Subiste a nivel {ahora}! El proveedor te cobra {d}% menos"));
+        }
+    }
+
+    /// REQ-OBJ-07: precio de un bloque del proveedor con el descuento del nivel.
+    pub fn precio_bloque(&self, precio: f32) -> f32 {
+        progresion::con_descuento(precio, self.progresion.nivel())
+    }
+
+    pub fn nivel(&self) -> u32 {
+        self.progresion.nivel()
+    }
+
+    /// Solo para pruebas: los objetivos de hoy y la experiencia.
+    pub fn progresion(&self) -> &Progresion {
+        &self.progresion
+    }
+
+    /// Solo para pruebas: fija los objetivos de hoy.
+    pub fn set_objetivos(&mut self, defs: Vec<DefObjetivo>) {
+        self.progresion.nuevo_dia(defs);
+        self.objetivos_listos = true;
+    }
+
+    /// Solo para pruebas: suma experiencia.
+    pub fn sumar_xp(&mut self, xp: u32) {
+        self.progresion.xp += xp;
     }
 
     pub fn saldo(&self) -> f32 {
@@ -195,16 +291,22 @@ impl Negocio {
 
     /// REQ-PRE-06, REQ-PRE-07: el cliente paga. Si paga justo se cierra la venta y devuelve la
     /// frase; si hay vuelto queda esperando (None) y devuelve con cuánto pagó.
-    pub fn cobrar(&mut self, cliente: u64, ev: Evaluacion, azar: &mut carrito_core::azar::Azar) -> Result<String, f32> {
+    pub fn cobrar(
+        &mut self,
+        cliente: u64,
+        producto: &str,
+        ev: Evaluacion,
+        azar: &mut carrito_core::azar::Azar,
+    ) -> Result<String, f32> {
         let paga_con = match self.pago_forzado.take() {
             Some(p) => p,
             None if self.pagos_justos => ev.pago,
             None => precios::pago_con(azar, ev.pago),
         };
         if paga_con <= ev.pago || self.cobro.is_some() {
-            return Ok(self.venta(&ev, ev.pago));
+            return Ok(self.venta(producto, &ev, ev.pago));
         }
-        self.cobro = Some(CobroPendiente::nuevo(cliente, ev, paga_con));
+        self.cobro = Some(CobroPendiente::nuevo(cliente, producto, ev, paga_con));
         Err(paga_con)
     }
 
@@ -229,6 +331,10 @@ impl Negocio {
     pub fn dar_vuelto(&mut self) -> Option<String> {
         let c = self.cobro.take()?;
         let v = precios::dar_vuelto(c.evaluacion.pago, c.paga_con, c.dado);
+        // REQ-OBJ-02: vuelto justo.
+        if v.falta == 0.0 && v.sobra == 0.0 {
+            self.hecho(&Hecho::VueltoJusto);
+        }
         let frase = if v.falta > 0.0 {
             format!("¡Me faltan {}!", plata(v.falta))
         } else if v.sobra > 0.0 {
@@ -241,7 +347,7 @@ impl Negocio {
 
     fn cerrar_cobro(&mut self, c: &CobroPendiente, v: &Vuelto, frase: String) -> String {
         let ev = c.final_con(v);
-        let texto = format!("{frase} {}", self.venta(&ev, v.cobrado));
+        let texto = format!("{frase} {}", self.venta(&c.producto, &ev, v.cobrado));
         self.resueltos.push((c.cliente, texto.clone(), ev));
         texto
     }
@@ -263,8 +369,10 @@ impl Negocio {
 
     /// REQ-CLI-09, REQ-CLI-10, REQ-ECO-01, REQ-ECO-04, REQ-PRE-08: `cobrado` es lo que queda
     /// en la caja sin la propina.
-    fn venta(&mut self, ev: &Evaluacion, cobrado: f32) -> String {
+    fn venta(&mut self, producto: &str, ev: &Evaluacion, cobrado: f32) -> String {
         let total = cobrado + ev.propina;
+        // REQ-OBJ-02, REQ-OBJ-05
+        self.hecho(&Hecho::Venta { producto: producto.to_string(), monto: total, estrellas: ev.estrellas });
         self.caja.cobrar(total);
         self.hoy.venta(total);
         self.reputacion.registrar(ev.estrellas);
@@ -274,6 +382,7 @@ impl Negocio {
 
     /// REQ-CLI-06, REQ-CLI-10: cliente que se fue enojado.
     pub fn cliente_perdido(&mut self) {
+        self.hecho(&Hecho::Enojado); // REQ-OBJ-02
         self.hoy.perdido();
         self.reputacion.registrar(1.0);
     }
@@ -283,10 +392,13 @@ impl Negocio {
         let def = catalogo().bloque(bloque).ok_or_else(|| format!("No existe \"{bloque}\""))?.clone();
         let yo = self.to_gd();
         let ahora = util::unico::<DiaNoche>(&yo, dia_noche::GRUPO).map(|d| d.bind().minuto_absoluto()).unwrap_or(0.0);
-        self.caja.pagar(def.precio).map_err(|e| format!("No te alcanza: faltan {}", plata(e.falta)))?;
-        self.hoy.gasto(def.precio);
+        // REQ-OBJ-07: con el descuento del nivel.
+        let precio = self.precio_bloque(def.precio);
+        self.caja.pagar(precio).map_err(|e| format!("No te alcanza: faltan {}", plata(e.falta)))?;
+        self.hoy.gasto(precio);
         let llega = self.proveedor.pedir(bloque, ahora);
-        Ok(format!("Pediste {} ({}) — llega {}", def.nombre, plata(def.precio), texto_llegada(llega, ahora)))
+        self.hecho(&Hecho::Compra); // REQ-OBJ-02
+        Ok(format!("Pediste {} ({}) — llega {}", def.nombre, plata(precio), texto_llegada(llega, ahora)))
     }
 
     /// Pedidos en camino, para el panel. REQ-PRO-01

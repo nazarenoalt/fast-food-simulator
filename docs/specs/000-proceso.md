@@ -61,6 +61,7 @@ Estado: Borrador | Aprobada | Implementada
 | RUT | 018 Rutinas de la plaza |
 | EVE | 019 Eventos de la plaza |
 | PRE | 020 Precios y cobro |
+| OBJ | 021 Objetivos y progresión |
 | SON | 024 Sonido |
 | MOD | 025 Modelos 3D |
 | PAP | 026 Papas fritas |

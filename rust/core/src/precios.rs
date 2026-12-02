@@ -102,6 +102,8 @@ pub fn sin_vuelto(paga_con: f32) -> Vuelto {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CobroPendiente {
     pub cliente: u64,
+    /// Lo que compró (para los objetivos, SPEC-021).
+    pub producto: String,
     pub evaluacion: Evaluacion,
     pub paga_con: f32,
     /// Lo que el jugador va juntando para dar.
@@ -110,8 +112,8 @@ pub struct CobroPendiente {
 }
 
 impl CobroPendiente {
-    pub fn nuevo(cliente: u64, evaluacion: Evaluacion, paga_con: f32) -> Self {
-        Self { cliente, evaluacion, paga_con, dado: 0.0, espera: 0.0 }
+    pub fn nuevo(cliente: u64, producto: &str, evaluacion: Evaluacion, paga_con: f32) -> Self {
+        Self { cliente, producto: producto.to_string(), evaluacion, paga_con, dado: 0.0, espera: 0.0 }
     }
 
     /// Pasa el tiempo; true si se cansó de esperar el vuelto. REQ-PRE-09
@@ -217,7 +219,7 @@ mod tests {
     #[test]
     fn req_pre_09_sin_vuelto_se_va_a_los_30_segundos() {
         let ev = Evaluacion { estrellas: 4.0, pago: 14.0, propina: 0.0 };
-        let mut c = CobroPendiente::nuevo(1, ev, 20.0);
+        let mut c = CobroPendiente::nuevo(1, "hamburguesa", ev, 20.0);
         assert!(!c.paso(29.0));
         assert!(c.paso(1.0));
         let v = sin_vuelto(c.paga_con);

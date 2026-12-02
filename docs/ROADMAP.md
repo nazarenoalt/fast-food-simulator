@@ -92,8 +92,8 @@ Foco en vender y comprar mercadería: sin permisos, inspecciones ni gastos de ga
 
 | ID | Tarea | Spec | Estado |
 |---|---|---|---|
-| 0651 | Escribir spec 021 Progresión | 021 | ⬜ |
-| 0654 | Objetivos y progresión | 021 | ⬜ |
+| 0651 | Escribir spec 021 Progresión | 021 | ✅ |
+| 0654 | Objetivos del día, nivel del puesto y descuento del proveedor | 021 | ✅ |
 
 ## Etapa 7a · Sonido y arte (`feat (ambientacion)`) · PR TASK-0700
 | ID | Tarea | Spec | Estado |
